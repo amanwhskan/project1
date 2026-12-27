@@ -1,6 +1,6 @@
 const ASSETS = {
-  characterFBX: './aman.fbx',
-  characterGLB: '',
+  characterGLB: './aman.glb', // Apni GLB file ka exact naam yahan rakhein
+  characterFBX: './aman.fbx', // Fallback agar GLB fail ho
   laptopGLB: '',
   avatarImg: 'aman.png'
 };
@@ -149,7 +149,7 @@ const particles = new THREE.Points(
 );
 bgScene.add(particles);
 
-/* Three.js Character Stage (FBX / GLB Mixamo Animation + Fallback Cutout) */
+/* Three.js Character Stage (GLB + Draco + WebP + Mixamo + Fallback Cutout) */
 function buildCutoutTexture(img) {
   const canvas = document.createElement('canvas');
   const w = img.naturalWidth || img.width || 512;
@@ -197,13 +197,14 @@ const charCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
 charCam.position.set(0, 0.9, 4.4);
 const charRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 charRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+charRenderer.outputColorSpace = THREE.SRGBColorSpace;
 heroCharEl.appendChild(charRenderer.domElement);
 
-charScene.add(new THREE.AmbientLight(0xffffff, 1.05));
+charScene.add(new THREE.AmbientLight(0xffffff, 1.15));
 const charKey = new THREE.DirectionalLight(0xec4899, 1.8);
 charKey.position.set(3, 5, 4);
 charScene.add(charKey);
-const charRim = new THREE.DirectionalLight(0x22d3ee, 1.2);
+const charRim = new THREE.DirectionalLight(0x22d3ee, 1.3);
 charRim.position.set(-3, 2, -2);
 charScene.add(charRim);
 
@@ -213,6 +214,7 @@ charScene.add(rigRoot);
 let cutoutMesh = null;
 let modelRoot = null;
 let charMixer = null;
+let primaryAction = null;
 const mixerActions = {};
 
 const avatarImgEl = new Image();
@@ -230,23 +232,27 @@ avatarImgEl.src = ASSETS.avatarImg;
 
 function mountCharacterModel(obj, animations) {
   modelRoot = obj;
-  const box = new THREE.Box3().setFromObject(modelRoot);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  const maxDim = Math.max(size.x, size.y, size.z) || 1;
-  modelRoot.scale.setScalar(2.0 / maxDim);
-
-  const scaledBox = new THREE.Box3().setFromObject(modelRoot);
-  const center = new THREE.Vector3();
-  scaledBox.getCenter(center);
-  modelRoot.position.set(-center.x, -scaledBox.min.y, -center.z);
 
   modelRoot.traverse((child) => {
     if (child.isMesh) {
       child.castShadow = true;
       child.receiveShadow = true;
+      if (child.material?.map) {
+        child.material.map.colorSpace = THREE.SRGBColorSpace;
+      }
     }
   });
+
+  const box = new THREE.Box3().setFromObject(modelRoot);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  modelRoot.scale.multiplyScalar(2.0 / maxDim);
+
+  const scaledBox = new THREE.Box3().setFromObject(modelRoot);
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  modelRoot.position.set(-center.x, -scaledBox.min.y, -center.z);
 
   if (cutoutMesh) cutoutMesh.visible = false;
   rigRoot.add(modelRoot);
@@ -256,23 +262,26 @@ function mountCharacterModel(obj, animations) {
     animations.forEach((clip) => {
       mixerActions[clip.name.toLowerCase()] = charMixer.clipAction(clip);
     });
-    const initial =
-      mixerActions.wave ||
-      mixerActions.greeting ||
-      mixerActions.idle ||
-      charMixer.clipAction(animations[0]);
-    if (initial) initial.play();
+    const clip =
+      animations.find((a) => a.name === 'mixamo.com') ||
+      animations[0];
+    primaryAction = charMixer.clipAction(clip);
+    primaryAction.reset().play();
   }
 }
 
 function playCharAction(name) {
-  const next = mixerActions[name];
+  const next = mixerActions[name] || primaryAction;
   if (!next) return;
   Object.values(mixerActions).forEach((action) => action.fadeOut(0.2));
   next.reset().fadeIn(0.2).play();
 }
 
-if (ASSETS.characterFBX && THREE.FBXLoader) {
+function loadFBXFallback() {
+  if (!ASSETS.characterFBX || !THREE.FBXLoader) {
+    if (cutoutMesh) cutoutMesh.visible = true;
+    return;
+  }
   new THREE.FBXLoader().load(
     ASSETS.characterFBX,
     (fbx) => mountCharacterModel(fbx, fbx.animations),
@@ -281,15 +290,23 @@ if (ASSETS.characterFBX && THREE.FBXLoader) {
       if (cutoutMesh) cutoutMesh.visible = true;
     }
   );
-} else if (ASSETS.characterGLB && THREE.GLTFLoader) {
-  new THREE.GLTFLoader().load(
+}
+
+if (ASSETS.characterGLB && THREE.GLTFLoader) {
+  const gltfLoader = new THREE.GLTFLoader();
+  if (THREE.DRACOLoader) {
+    const dracoLoader = new THREE.DRACOLoader();
+    dracoLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/js/libs/draco/');
+    gltfLoader.setDRACOLoader(dracoLoader);
+  }
+  gltfLoader.load(
     ASSETS.characterGLB,
     (gltf) => mountCharacterModel(gltf.scene, gltf.animations),
     undefined,
-    () => {
-      if (cutoutMesh) cutoutMesh.visible = true;
-    }
+    loadFBXFallback
   );
+} else {
+  loadFBXFallback();
 }
 
 const heroHelloBubble = document.getElementById('heroHelloBubble');
@@ -304,7 +321,10 @@ function triggerHeroHello() {
     playCharAction(mixerActions.wave ? 'wave' : 'greeting');
     setTimeout(() => {
       if (mixerActions.idle) playCharAction('idle');
+      else if (primaryAction) primaryAction.reset().play();
     }, 2800);
+  } else if (primaryAction) {
+    primaryAction.reset().play();
   }
 }
 

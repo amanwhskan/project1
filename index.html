@@ -1,36 +1,304 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Portfolio Express</title>
-<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aman Khanduri — 3D Portfolio & Presentation Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
 <body>
-<div class="frill"></div>
-<header class="board">
-<div class="eyes" aria-hidden="true"><div class="eye"><i></i></div><div class="eye"><i></i></div></div>
-<h1>Aapka Naam</h1>
-<p>[Aapka kaam] · [Shehar] se seedha aapki screen tak</p>
-<button id="horn">📯 Horn OK Please</button><a class="cta" href="#safar">Safar dekho</a>
-</header>
-<section id="safar">
-<h2>Ab tak ka safar</h2>
-<div class="stone"><div class="km"><b>0</b>KM</div><div><h3>Shuruaat</h3><p>Kahan padhe, kaam ka keeda kaise laga.</p></div></div>
-<div class="stone"><div class="km"><b>50</b>KM</div><div><h3>Pehla project</h3><p>Kya banaya aur usse kya fayda hua.</p></div></div>
-<div class="stone"><div class="km"><b>120</b>KM</div><div><h3>Sabse bada kaam</h3><p>Woh project jis par seena chauda hota hai.</p></div></div>
-<div class="stone"><div class="km"><b>∞</b>KM</div><div><h3>Agli manzil</h3><p>Aage kya karna chahte ho.</p></div></div>
-</section>
-<section>
-<h2>Gaadi mein kya-kya hai</h2>
-<div class="plates"><p>Skill 1</p><p>Skill 2</p><p>Skill 3</p><p>Skill 4</p><p>Skill 5</p></div>
-</section>
-<section id="contact">
-<h2>Phir milenge? Abhi milo!</h2>
-<p>aapka.email@example.com<br>+91 XXXXX XXXXX</p>
-</section>
-<div class="road" aria-hidden="true"><div id="truck"><span>🚚</span></div></div>
-<script src="script.js"></script>
+  <div class="app-shell">
+    <main class="hero-canvas" id="heroView">
+      <div class="hero-grid-overlay"></div>
+
+      <header class="top-nav">
+        <div class="pill-bar">
+          <div class="brand-mark">
+            <span class="brand-dot">AK</span>
+            <span>aman.portfolio</span>
+          </div>
+          <nav class="nav-links" aria-label="Primary">
+            <button class="nav-link" data-jump="1">Agenda</button>
+            <button class="nav-link" data-jump="2">About</button>
+            <button class="nav-link" data-jump="3">Experience</button>
+            <button class="nav-link" data-jump="5">Case Studies</button>
+          </nav>
+        </div>
+
+        <div class="nav-actions">
+          <button class="btn-pill btn-ghost" id="resumeBtn">Resume ↗</button>
+          <button class="btn-pill btn-primary" id="heroPresentBtn">Present Deck →</button>
+        </div>
+      </header>
+
+      <section class="hero-body">
+        <div class="hero-left">
+          <div class="status-chip">
+            <span class="status-pulse"></span>
+            Data Analyst &amp; MCA · Haldwani
+          </div>
+
+          <h1 class="hero-headline">
+            Turning <span class="serif-accent">raw data</span><br />
+            into clear stories.
+          </h1>
+
+          <div class="hero-role">Python Pipelines · 3D Web · Analytics</div>
+
+          <p class="hero-bio">
+            Building structured CSV datasets, interactive frontend apps, and editorial presentation decks with clean motion.
+          </p>
+
+          <div class="hero-cta-row">
+            <button class="btn-pill btn-accent" id="openDeckCta">Open Presentation Deck</button>
+            <button class="btn-pill btn-ghost" data-jump="6">Contact Me</button>
+          </div>
+
+          <div class="callout-card">
+            <img src="aman.jpg" alt="Aman Khanduri cartoon avatar" class="callout-avatar-img" />
+            <div>
+              <div class="callout-quote">“Parsed 1,047 PDF pages &amp; 16 Excel sheets into deduplicated CSVs.”</div>
+              <div class="callout-author">Aman Khanduri · Data &amp; Web</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <div id="hero-three-container" aria-label="Interactive 3D character showcase"></div>
+          <div class="orbit-label top" id="badge1">Python / Pandas</div>
+          <div class="orbit-label mid" id="badge2">Three.js / Web</div>
+          <div class="orbit-label bot" id="badge3">CSV Pipelines</div>
+        </div>
+      </section>
+
+      <div class="laptop-launcher" id="laptopLauncher" role="button" tabindex="0" aria-label="Open presentation deck">
+        <div class="laptop-badge">Click to Present ↗</div>
+        <div id="laptop-canvas-container"></div>
+      </div>
+    </main>
+
+    <section class="deck-shell" id="deckShell" aria-label="Presentation Deck">
+      <div class="deck-topbar">
+        <div class="deck-title-meta">
+          <button class="btn-pill btn-ghost" id="exitDeckBtn">← Hero View</button>
+          <span class="deck-counter" id="slideCounter">01 / 07</span>
+          <span id="slideTitleBar" class="slide-title-label">Cover</span>
+        </div>
+
+        <div class="nav-actions">
+          <button class="btn-pill btn-ghost" id="togglePipBtn">Hide 3D Host</button>
+          <button class="btn-pill btn-ghost" id="overviewBtn">Grid Overview</button>
+        </div>
+      </div>
+
+      <div class="deck-stage-wrap">
+        <div class="slide-stage" id="slideStage">
+          <article class="slide slide-dark active" data-title="Cover" data-reaction="wave">
+            <div class="slide-header">
+              <span>Portfolio Deck · 2026</span>
+              <span>aman.portfolio</span>
+            </div>
+            <div class="s-cover-main">
+              <span class="s-eyebrow">Data Analytics &amp; Interactive Web</span>
+              <h2 class="s-cover-title">Aman Khanduri — <em>Structured</em> Data &amp; 3D Deck.</h2>
+              <p class="slide-sub">
+                Arrow keys, thumbnail strip, or grid overview se slides change karein.
+              </p>
+            </div>
+            <div class="slide-footer">
+              <span>Haldwani, Uttarakhand</span>
+              <span>Press → to begin</span>
+            </div>
+          </article>
+
+          <article class="slide slide-cream" data-title="Contents" data-reaction="point">
+            <div class="slide-header">
+              <span>02 / Agenda</span>
+              <span>Structured Walkthrough</span>
+            </div>
+            <div>
+              <h2 class="slide-h2-cream">Contents</h2>
+              <div class="agenda-list">
+                <button class="agenda-item" data-jump="2"><span class="agenda-num">03</span><div><strong>About &amp; Stats</strong><div class="agenda-sub">Profile &amp; numbers</div></div></button>
+                <button class="agenda-item" data-jump="3"><span class="agenda-num">04</span><div><strong>Experience Timeline</strong><div class="agenda-sub">Roles &amp; milestones</div></div></button>
+                <button class="agenda-item" data-jump="4"><span class="agenda-num">05</span><div><strong>Skills &amp; Stack</strong><div class="agenda-sub">Python, ETL &amp; frontend</div></div></button>
+                <button class="agenda-item" data-jump="5"><span class="agenda-num">06</span><div><strong>Case Study &amp; Data</strong><div class="agenda-sub">Charts &amp; pipeline table</div></div></button>
+                <button class="agenda-item" data-jump="6"><span class="agenda-num">07</span><div><strong>Contact &amp; Closing</strong><div class="agenda-sub">Get in touch</div></div></button>
+              </div>
+            </div>
+            <div class="slide-footer">
+              <span>Select any card to jump</span>
+              <span>02</span>
+            </div>
+          </article>
+
+          <article class="slide slide-dark" data-title="About & Stats" data-reaction="nod">
+            <div class="slide-header">
+              <span>03 / Profile</span>
+              <span>About Me</span>
+            </div>
+            <div class="s-grid-2">
+              <div class="about-photo-row">
+                <img src="aman.jpg" alt="Aman Khanduri cartoon portrait" class="slide-avatar" />
+                <div>
+                  <h2 class="slide-h2-dark">
+                    Practical <span class="serif-inline">data</span> &amp; clean web builds.
+                  </h2>
+                  <p class="slide-body-dark">
+                    MCA student at Uttarakhand Open University with hands-on work in Python extraction scripts, multi-sheet Excel cleanup, and Vercel-deployed portfolios.
+                  </p>
+                </div>
+              </div>
+              <div class="stat-grid">
+                <div class="stat-box"><div class="stat-val">1,047</div><div class="stat-label">PDF Pages Parsed</div></div>
+                <div class="stat-box"><div class="stat-val">16</div><div class="stat-label">Excel Sheets Merged</div></div>
+                <div class="stat-box"><div class="stat-val">Py 3.13</div><div class="stat-label">Jupyter &amp; Pyodide</div></div>
+                <div class="stat-box"><div class="stat-val">60 fps</div><div class="stat-label">UI Motion Target</div></div>
+              </div>
+            </div>
+            <div class="slide-footer">
+              <span>Key Highlights</span>
+              <span>03</span>
+            </div>
+          </article>
+
+          <article class="slide slide-cream" data-title="Experience" data-reaction="point">
+            <div class="slide-header">
+              <span>04 / Journey</span>
+              <span>Experience Timeline</span>
+            </div>
+            <div>
+              <h2 class="slide-h2-cream">Experience</h2>
+              <div class="timeline">
+                <div class="t-node">
+                  <div class="t-year">2026</div>
+                  <div class="t-role">Data Entry &amp; Ops · Clerix</div>
+                  <div class="t-desc">Structured operational records, spreadsheet cleanup, and reporting workflows in Haldwani.</div>
+                </div>
+                <div class="t-node">
+                  <div class="t-year">2025</div>
+                  <div class="t-role">Local Listing &amp; Ops</div>
+                  <div class="t-desc">Managed Google Business Profile updates and multi-source directory verification.</div>
+                </div>
+                <div class="t-node">
+                  <div class="t-year">2024</div>
+                  <div class="t-role">Store Ops · Vishal Wholesale</div>
+                  <div class="t-desc">Supported inventory accuracy, floor operations, and daily reconciliation.</div>
+                </div>
+              </div>
+            </div>
+            <div class="slide-footer">
+              <span>Career Progression</span>
+              <span>04</span>
+            </div>
+          </article>
+
+          <article class="slide slide-dark" data-title="Skills & Stack" data-reaction="wave">
+            <div class="slide-header">
+              <span>05 / Capabilities</span>
+              <span>Skills &amp; Tech Stack</span>
+            </div>
+            <div>
+              <h2 class="slide-h2-dark">Stack</h2>
+              <div class="skill-chip-grid">
+                <div class="skill-card"><strong>Python</strong><span>PDF · XLS/XLSX · CSV</span></div>
+                <div class="skill-card"><strong>HTML / CSS / JS</strong><span>GitHub · Vercel</span></div>
+                <div class="skill-card"><strong>Three.js</strong><span>WebGL · GLTF · Tilt</span></div>
+                <div class="skill-card"><strong>Data QA</strong><span>Dedupe · Validation</span></div>
+                <div class="skill-card"><strong>Linux Lab</strong><span>UTM · CLI · HTTP</span></div>
+                <div class="skill-card"><strong>Forms</strong><span>Formspree Routing</span></div>
+                <div class="skill-card"><strong>Reporting</strong><span>Print-ready Docs</span></div>
+                <div class="skill-card"><strong>Spreadsheets</strong><span>Multi-sheet Audits</span></div>
+              </div>
+            </div>
+            <div class="slide-footer">
+              <span>Core Toolkit</span>
+              <span>05</span>
+            </div>
+          </article>
+
+          <article class="slide slide-cream" data-title="Case Study" data-reaction="nod">
+            <div class="slide-header">
+              <span>06 / Impact</span>
+              <span>Pipeline: 1.pdf + 1.xlsx → CSV</span>
+            </div>
+            <div class="s-grid-2 s-grid-stretch">
+              <div class="chart-col">
+                <h3 class="chart-title">Clean Record Yield (%)</h3>
+                <div class="bar-chart" id="caseChart">
+                  <div class="bar-col"><div class="bar-fill bar-h-1"></div><span class="bar-label">Raw</span></div>
+                  <div class="bar-col"><div class="bar-fill bar-h-2"></div><span class="bar-label">Parse</span></div>
+                  <div class="bar-col"><div class="bar-fill bar-h-3"></div><span class="bar-label">Merge</span></div>
+                  <div class="bar-col"><div class="bar-fill accent bar-h-4"></div><span class="bar-label">CSV</span></div>
+                </div>
+              </div>
+              <div class="table-col">
+                <table class="case-table">
+                  <thead>
+                    <tr><th>Stage</th><th>Before</th><th>After</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Duplicates</td><td>High</td><td><strong>Removed</strong></td></tr>
+                    <tr><td>Sheets</td><td>16 tabs</td><td><strong>1 CSV</strong></td></tr>
+                    <tr><td>PDF Pages</td><td>1,047</td><td><strong>Indexed</strong></td></tr>
+                    <tr><td>Review Time</td><td>Manual</td><td><strong>Fast</strong></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="slide-footer">
+              <span>Deduplicated output: total_data.csv</span>
+              <span>06</span>
+            </div>
+          </article>
+
+          <article class="slide slide-dark" data-title="Contact" data-reaction="wave">
+            <div class="slide-header">
+              <span>07 / Closing</span>
+              <span>Get in Touch</span>
+            </div>
+            <div class="s-cover-main">
+              <span class="s-eyebrow">Direct Contact</span>
+              <h2 class="s-cover-title">Let’s work on <em>clean</em> data &amp; web builds.</h2>
+              <div class="contact-actions">
+                <a class="btn-pill btn-accent contact-link" href="mailto:khanduriaman88@gmail.com">khanduriaman88@gmail.com</a>
+                <button class="btn-pill btn-ghost" id="replayHeroBtn">Back to 3D Hero</button>
+              </div>
+            </div>
+            <div class="slide-footer">
+              <span>Aman Khanduri</span>
+              <span>07 / 07</span>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="deck-controls">
+        <button class="btn-pill btn-ghost" id="prevSlideBtn">← Prev</button>
+        <div class="thumb-strip" id="thumbStrip"></div>
+        <button class="btn-pill btn-primary" id="nextSlideBtn">Next →</button>
+      </div>
+
+      <div class="presenter-pip visible" id="presenterPip">
+        <div id="pip-canvas-container" class="pip-canvas"></div>
+        <div class="pip-label" id="pipReaction">Host · Wave</div>
+      </div>
+    </section>
+
+    <div class="overview-modal" id="overviewModal" role="dialog" aria-modal="true" aria-label="Slide overview">
+      <div class="overview-head">
+        <h2 class="overview-title">Slide Overview</h2>
+        <button class="btn-pill btn-ghost" id="closeOverviewBtn">Close ✕</button>
+      </div>
+      <div class="overview-grid" id="overviewGrid"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>

@@ -128,6 +128,7 @@ window.addEventListener('pointermove', (e) => {
   });
 });
 
+/* Three.js Background Particles */
 const bgCanvas = document.getElementById('bg-particles');
 const bgScene = new THREE.Scene();
 const bgCam = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
@@ -147,7 +148,7 @@ const particles = new THREE.Points(
 );
 bgScene.add(particles);
 
-// Removes flat outer background color from aman.png so only the cartoon cutout renders in Three.js
+/* Three.js 2.5D Cartoon Rig (Cutout + Waving Hand + Cute Blink/Sparkle Layer) */
 function buildCutoutTexture(img) {
   const canvas = document.createElement('canvas');
   const w = img.naturalWidth || img.width || 512;
@@ -160,17 +161,12 @@ function buildCutoutTexture(img) {
   const data = ctx.getImageData(0, 0, w, h);
   const px = data.data;
   const bgR = px[0], bgG = px[1], bgB = px[2];
-  const threshold = 34;
-
+  const threshold = 36;
   const visited = new Uint8Array(w * h);
   const stack = [];
 
-  for (let x = 0; x < w; x++) {
-    stack.push(x, (h - 1) * w + x);
-  }
-  for (let y = 0; y < h; y++) {
-    stack.push(y * w, y * w + (w - 1));
-  }
+  for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) stack.push(y * w, y * w + (w - 1));
 
   while (stack.length) {
     const idx = stack.pop();
@@ -188,92 +184,148 @@ function buildCutoutTexture(img) {
       if (y < h - 1) stack.push(idx + w);
     }
   }
-
   ctx.putImageData(data, 0, 0);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function createCartoonCutoutMesh(tex, width = 1.9, height = 2.15) {
-  const mat = new THREE.MeshBasicMaterial({
-    map: tex,
-    transparent: true,
-    alphaTest: 0.15,
-    side: THREE.DoubleSide
-  });
-  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+function makeExpressionCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  return c;
+}
+
+function drawExpression(ctx, blinking) {
+  ctx.clearRect(0, 0, 256, 128);
+  // Soft pink blush cheeks
+  ctx.fillStyle = 'rgba(244, 114, 182, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(58, 72, 18, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(198, 72, 18, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#1f1633';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+
+  if (blinking) {
+    ctx.beginPath();
+    ctx.moveTo(64, 52); ctx.quadraticCurveTo(84, 62, 104, 52);
+    ctx.moveTo(152, 52); ctx.quadraticCurveTo(172, 62, 192, 52);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#1f1633';
+    ctx.beginPath();
+    ctx.arc(84, 50, 8, 0, Math.PI * 2);
+    ctx.arc(172, 50, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(81, 47, 3, 0, Math.PI * 2);
+    ctx.arc(169, 47, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cute smile
+  ctx.beginPath();
+  ctx.arc(128, 66, 14, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
 }
 
 const heroCharEl = document.getElementById('hero-char-canvas');
 const charScene = new THREE.Scene();
 const charCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-charCam.position.set(0, 0, 4.4);
+charCam.position.set(0, 0.05, 4.5);
 const charRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 charRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 heroCharEl.appendChild(charRenderer.domElement);
 
-const heroHolder = new THREE.Group();
-charScene.add(heroHolder);
+charScene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const charLight = new THREE.DirectionalLight(0xec4899, 1.4);
+charLight.position.set(2, 4, 4);
+charScene.add(charLight);
 
-const helloEl = document.getElementById('hello-3d-canvas');
-const helloScene = new THREE.Scene();
-const helloCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-helloCam.position.set(0, 0, 3.2);
-const helloRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-helloRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-helloEl.appendChild(helloRenderer.domElement);
+const rigRoot = new THREE.Group();
+charScene.add(rigRoot);
 
-const helloHolder = new THREE.Group();
-helloScene.add(helloHolder);
-
-let heroCutout = null;
-let helloCutout = null;
+let cutoutMesh = null;
+let handPivot = null;
+let exprTex = null;
+const exprCanvas = makeExpressionCanvas();
+const exprCtx = exprCanvas.getContext('2d');
+drawExpression(exprCtx, false);
 
 const avatarImgEl = new Image();
 avatarImgEl.crossOrigin = 'anonymous';
 avatarImgEl.onload = () => {
-  const cutoutTex = buildCutoutTexture(avatarImgEl);
-  heroCutout = createCartoonCutoutMesh(cutoutTex, 1.75, 1.98);
-  heroHolder.add(heroCutout);
+  const tex = buildCutoutTexture(avatarImgEl);
+  cutoutMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.15, 2.45),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
+  );
+  rigRoot.add(cutoutMesh);
 
-  helloCutout = createCartoonCutoutMesh(cutoutTex, 1.85, 2.08);
-  helloHolder.add(helloCutout);
+  // Cute expression overlay plane (subtle blink/smile accent)
+  exprTex = new THREE.CanvasTexture(exprCanvas);
+  exprTex.colorSpace = THREE.SRGBColorSpace;
+  const exprPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.45),
+    new THREE.MeshBasicMaterial({ map: exprTex, transparent: true, opacity: 0.25 })
+  );
+  exprPlane.position.set(0, 0.18, 0.04);
+  rigRoot.add(exprPlane);
+
+  // Articulated 3D waving glove/hand pivot on the right side
+  handPivot = new THREE.Group();
+  handPivot.position.set(0.95, -0.1, 0.12);
+
+  const gloveMat = new THREE.MeshStandardMaterial({
+    color: 0xf8f5ff,
+    emissive: 0xa855f7,
+    emissiveIntensity: 0.22,
+    roughness: 0.35
+  });
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 18), gloveMat);
+  palm.scale.set(0.9, 1.15, 0.65);
+  palm.position.y = 0.26;
+  handPivot.add(palm);
+
+  for (let i = -1; i <= 1; i++) {
+    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 6, 10), gloveMat);
+    finger.position.set(i * 0.11, 0.52, 0);
+    finger.rotation.z = -i * 0.22;
+    handPivot.add(finger);
+  }
+  rigRoot.add(handPivot);
 
   if (ASSETS.characterGLB && THREE.GLTFLoader) {
     new THREE.GLTFLoader().load(ASSETS.characterGLB, (gltf) => {
-      heroHolder.visible = false;
+      rigRoot.visible = false;
       charScene.add(gltf.scene);
     });
   }
 };
 avatarImgEl.src = ASSETS.avatarImg;
 
-const helloHost = document.getElementById('helloHost');
-const helloBubble = document.getElementById('helloBubble');
-const helloClose = document.getElementById('helloClose');
-const helloStage = document.getElementById('helloStage');
+const heroHelloBubble = document.getElementById('heroHelloBubble');
 let waveBoostUntil = 0;
 
-function triggerHelloPopup() {
-  helloHost.classList.add('visible');
-  waveBoostUntil = performance.now() + 2600;
-  setTimeout(() => helloBubble.classList.add('show'), 220);
+function triggerHeroHello() {
+  heroCharEl.classList.add('visible');
+  waveBoostUntil = performance.now() + 2800;
+  setTimeout(() => heroHelloBubble.classList.add('show'), 220);
 }
 
-setTimeout(triggerHelloPopup, reducedMotion ? 0 : 900);
-
-helloStage.addEventListener('click', () => {
-  helloBubble.classList.remove('show');
-  triggerHelloPopup();
-});
-
-helloClose.addEventListener('click', (e) => {
+setTimeout(triggerHeroHello, reducedMotion ? 0 : 650);
+heroCharEl.addEventListener('click', (e) => {
   e.stopPropagation();
-  helloBubble.classList.remove('show');
-  helloHost.classList.remove('visible');
+  heroHelloBubble.classList.remove('show');
+  triggerHeroHello();
 });
 
+/* Bottom-Left 3D Laptop */
 const lapEl = document.getElementById('laptop-3d-container');
 const lapScene = new THREE.Scene();
 const lapCam = new THREE.PerspectiveCamera(32, 215 / 165, 0.1, 50);
@@ -326,18 +378,13 @@ function resize() {
     charCam.updateProjectionMatrix();
     charRenderer.setSize(cr.width, cr.height);
   }
-
-  const hr = helloEl.getBoundingClientRect();
-  if (hr.width && hr.height) {
-    helloCam.aspect = hr.width / hr.height;
-    helloCam.updateProjectionMatrix();
-    helloRenderer.setSize(hr.width, hr.height);
-  }
 }
 window.addEventListener('resize', resize);
 resize();
 
 const clock = new THREE.Clock();
+let lastBlink = false;
+
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
@@ -346,16 +393,27 @@ function animate() {
   if (!reducedMotion) {
     particles.rotation.y = t * 0.04;
 
-    if (heroCutout) {
-      heroCutout.position.y = Math.sin(t * 1.7) * 0.08;
-      heroCutout.rotation.y += (mouseX * 0.32 - heroCutout.rotation.y) * 0.08;
-      heroCutout.rotation.x += (mouseY * 0.14 - heroCutout.rotation.x) * 0.08;
+    if (cutoutMesh) {
+      const popScale = Math.min(1, 0.72 + t * 0.45);
+      rigRoot.scale.set(popScale, popScale * (1 + Math.sin(t * 3.2) * 0.03), popScale);
+      rigRoot.position.y = Math.sin(t * 2.1) * 0.09;
+      rigRoot.rotation.y += (mouseX * 0.28 - rigRoot.rotation.y) * 0.08;
+      rigRoot.rotation.z = waving ? Math.sin(t * 10) * 0.07 : Math.sin(t * 2.2) * 0.025;
     }
 
-    if (helloCutout) {
-      helloCutout.position.y = Math.sin(t * 2.2) * 0.07;
-      helloCutout.rotation.z = waving ? Math.sin(t * 12) * 0.14 : Math.sin(t * 2.4) * 0.04;
-      helloCutout.rotation.y += (mouseX * 0.25 - helloCutout.rotation.y) * 0.08;
+    if (handPivot) {
+      handPivot.rotation.z = waving
+        ? -0.35 + Math.sin(t * 13) * 0.48
+        : -0.15 + Math.sin(t * 2.8) * 0.14;
+    }
+
+    if (exprTex) {
+      const blink = (t % 4.2) > 4.02;
+      if (blink !== lastBlink) {
+        drawExpression(exprCtx, blink);
+        exprTex.needsUpdate = true;
+        lastBlink = blink;
+      }
     }
 
     lidPivot.rotation.x = Math.min(-0.3, -1.45 + t * 0.9);
@@ -364,7 +422,6 @@ function animate() {
 
   bgRenderer.render(bgScene, bgCam);
   charRenderer.render(charScene, charCam);
-  helloRenderer.render(helloScene, helloCam);
   lapRenderer.render(lapScene, lapCam);
 }
 animate();

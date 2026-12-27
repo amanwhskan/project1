@@ -147,138 +147,108 @@ const particles = new THREE.Points(
 );
 bgScene.add(particles);
 
-const texLoader = new THREE.TextureLoader();
-let sharedAvatarTex = null;
+// Removes flat outer background color from aman.png so only the cartoon cutout renders in Three.js
+function buildCutoutTexture(img) {
+  const canvas = document.createElement('canvas');
+  const w = img.naturalWidth || img.width || 512;
+  const h = img.naturalHeight || img.height || 512;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
 
-function buildAvatarRig(avatarTex, options = {}) {
-  const { withOrbits = false, armWaveAngle = -0.85 } = options;
-  const group = new THREE.Group();
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe9d5ff, metalness: 0.72, roughness: 0.22 });
-  const suitMat = new THREE.MeshStandardMaterial({ color: 0x1b142d, metalness: 0.45, roughness: 0.38 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.35, metalness: 0.12 });
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0xff6b4a, emissive: 0xff6b4a, emissiveIntensity: 0.35, roughness: 0.25 });
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  const bgR = px[0], bgG = px[1], bgB = px[2];
+  const threshold = 34;
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.68, 12, 24), suitMat);
-  torso.position.y = -0.45;
-  group.add(torso);
+  const visited = new Uint8Array(w * h);
+  const stack = [];
 
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 20), coreMat);
-  core.rotation.x = Math.PI / 2;
-  core.position.set(0, -0.25, 0.49);
-  group.add(core);
-
-  const cardFrame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.18, 0.18), frameMat);
-  cardFrame.position.y = 0.66;
-  group.add(cardFrame);
-
-  const portraitMat = avatarTex
-    ? new THREE.MeshStandardMaterial({ map: avatarTex, roughness: 0.28, metalness: 0.05 })
-    : new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.3 });
-  const portrait = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.04), portraitMat);
-  portrait.position.set(0, 0.66, 0.1);
-  group.add(portrait);
-
-  const armGeo = new THREE.CapsuleGeometry(0.14, 0.48, 8, 16);
-  const leftArm = new THREE.Mesh(armGeo, chromeMat);
-  leftArm.position.set(-0.74, -0.24, 0.08);
-  leftArm.rotation.z = 0.42;
-  group.add(leftArm);
-
-  const rightArm = new THREE.Mesh(armGeo, chromeMat);
-  rightArm.position.set(0.74, -0.06, 0.16);
-  rightArm.rotation.z = armWaveAngle;
-  group.add(rightArm);
-
-  let ringA = null;
-  let ringB = null;
-  if (withOrbits) {
-    ringA = new THREE.Mesh(
-      new THREE.TorusGeometry(1.48, 0.018, 12, 80),
-      new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.32 })
-    );
-    ringA.rotation.set(1.18, 0.2, 0);
-    group.add(ringA);
-
-    ringB = new THREE.Mesh(
-      new THREE.TorusGeometry(1.74, 0.014, 12, 80),
-      new THREE.MeshBasicMaterial({ color: 0xff6b4a, transparent: true, opacity: 0.28 })
-    );
-    ringB.rotation.set(0.75, -0.45, 0);
-    group.add(ringB);
+  for (let x = 0; x < w; x++) {
+    stack.push(x, (h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    stack.push(y * w, y * w + (w - 1));
   }
 
-  group.userData = { cardFrame, leftArm, rightArm, ringA, ringB };
-  return group;
+  while (stack.length) {
+    const idx = stack.pop();
+    if (visited[idx]) continue;
+    visited[idx] = 1;
+    const p = idx * 4;
+    const dist = Math.abs(px[p] - bgR) + Math.abs(px[p + 1] - bgG) + Math.abs(px[p + 2] - bgB);
+    if (dist <= threshold * 3) {
+      px[p + 3] = 0;
+      const x = idx % w;
+      const y = (idx - x) / w;
+      if (x > 0) stack.push(idx - 1);
+      if (x < w - 1) stack.push(idx + 1);
+      if (y > 0) stack.push(idx - w);
+      if (y < h - 1) stack.push(idx + w);
+    }
+  }
+
+  ctx.putImageData(data, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createCartoonCutoutMesh(tex, width = 1.9, height = 2.15) {
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    alphaTest: 0.15,
+    side: THREE.DoubleSide
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
 }
 
 const heroCharEl = document.getElementById('hero-char-canvas');
 const charScene = new THREE.Scene();
 const charCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-charCam.position.set(0, 0.35, 5.4);
+charCam.position.set(0, 0, 4.4);
 const charRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 charRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 heroCharEl.appendChild(charRenderer.domElement);
 
-charScene.add(new THREE.AmbientLight(0xffffff, 0.85));
-const l1 = new THREE.DirectionalLight(0xec4899, 2.4);
-l1.position.set(4, 5, 4);
-charScene.add(l1);
-const l2 = new THREE.DirectionalLight(0x22d3ee, 1.9);
-l2.position.set(-4, 2, -2);
-charScene.add(l2);
-
 const heroHolder = new THREE.Group();
 charScene.add(heroHolder);
 
-// Right-side 3D Hello Host scene (second-photo style rig + orbits)
 const helloEl = document.getElementById('hello-3d-canvas');
 const helloScene = new THREE.Scene();
-const helloCam = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
-helloCam.position.set(0, 0.32, 4.1);
+const helloCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+helloCam.position.set(0, 0, 3.2);
 const helloRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 helloRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 helloEl.appendChild(helloRenderer.domElement);
 
-helloScene.add(new THREE.AmbientLight(0xffffff, 0.85));
-const hKey = new THREE.DirectionalLight(0xff6b4a, 2.1);
-hKey.position.set(3, 4, 4);
-helloScene.add(hKey);
-const hRim = new THREE.DirectionalLight(0x5eead4, 1.7);
-hRim.position.set(-3, 2, -2);
-helloScene.add(hRim);
-
 const helloHolder = new THREE.Group();
 helloScene.add(helloHolder);
 
-let charGroup = null;
-let helloRig = null;
+let heroCutout = null;
+let helloCutout = null;
 
-texLoader.load(
-  ASSETS.avatarImg,
-  (tex) => {
-    tex.colorSpace = THREE.SRGBColorSpace;
-    sharedAvatarTex = tex;
-    charGroup = buildAvatarRig(sharedAvatarTex, { withOrbits: false });
-    heroHolder.add(charGroup);
-    helloRig = buildAvatarRig(sharedAvatarTex, { withOrbits: true, armWaveAngle: -1.15 });
-    helloHolder.add(helloRig);
-    if (ASSETS.characterGLB && THREE.GLTFLoader) {
-      new THREE.GLTFLoader().load(ASSETS.characterGLB, (gltf) => {
-        charGroup.visible = false;
-        heroHolder.add(gltf.scene);
-      });
-    }
-  },
-  undefined,
-  () => {
-    charGroup = buildAvatarRig(null, { withOrbits: false });
-    heroHolder.add(charGroup);
-    helloRig = buildAvatarRig(null, { withOrbits: true, armWaveAngle: -1.15 });
-    helloHolder.add(helloRig);
+const avatarImgEl = new Image();
+avatarImgEl.crossOrigin = 'anonymous';
+avatarImgEl.onload = () => {
+  const cutoutTex = buildCutoutTexture(avatarImgEl);
+  heroCutout = createCartoonCutoutMesh(cutoutTex, 1.75, 1.98);
+  heroHolder.add(heroCutout);
+
+  helloCutout = createCartoonCutoutMesh(cutoutTex, 1.85, 2.08);
+  helloHolder.add(helloCutout);
+
+  if (ASSETS.characterGLB && THREE.GLTFLoader) {
+    new THREE.GLTFLoader().load(ASSETS.characterGLB, (gltf) => {
+      heroHolder.visible = false;
+      charScene.add(gltf.scene);
+    });
   }
-);
+};
+avatarImgEl.src = ASSETS.avatarImg;
 
-// Auto pop-up + "Hello!" speech bubble + replay on click
 const helloHost = document.getElementById('helloHost');
 const helloBubble = document.getElementById('helloBubble');
 const helloClose = document.getElementById('helloClose');
@@ -371,26 +341,21 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
-  const now = performance.now();
-  const waving = now < waveBoostUntil;
+  const waving = performance.now() < waveBoostUntil;
 
   if (!reducedMotion) {
     particles.rotation.y = t * 0.04;
 
-    if (charGroup) {
-      charGroup.position.y = Math.sin(t * 1.6) * 0.09;
-      charGroup.rotation.y += (mouseX * 0.45 - charGroup.rotation.y) * 0.07;
-      charGroup.rotation.x += (mouseY * 0.18 - charGroup.rotation.x) * 0.07;
+    if (heroCutout) {
+      heroCutout.position.y = Math.sin(t * 1.7) * 0.08;
+      heroCutout.rotation.y += (mouseX * 0.32 - heroCutout.rotation.y) * 0.08;
+      heroCutout.rotation.x += (mouseY * 0.14 - heroCutout.rotation.x) * 0.08;
     }
 
-    if (helloRig) {
-      helloRig.position.y = Math.sin(t * 2.1) * 0.08;
-      helloRig.rotation.y += (mouseX * 0.35 - helloRig.rotation.y) * 0.08;
-      helloRig.userData.rightArm.rotation.z = waving
-        ? -1.25 + Math.sin(t * 11) * 0.42
-        : -0.92 + Math.sin(t * 2.6) * 0.12;
-      if (helloRig.userData.ringA) helloRig.userData.ringA.rotation.z = t * 0.45;
-      if (helloRig.userData.ringB) helloRig.userData.ringB.rotation.z = -t * 0.35;
+    if (helloCutout) {
+      helloCutout.position.y = Math.sin(t * 2.2) * 0.07;
+      helloCutout.rotation.z = waving ? Math.sin(t * 12) * 0.14 : Math.sin(t * 2.4) * 0.04;
+      helloCutout.rotation.y += (mouseX * 0.25 - helloCutout.rotation.y) * 0.08;
     }
 
     lidPivot.rotation.x = Math.min(-0.3, -1.45 + t * 0.9);

@@ -147,6 +147,70 @@ const particles = new THREE.Points(
 );
 bgScene.add(particles);
 
+const texLoader = new THREE.TextureLoader();
+let sharedAvatarTex = null;
+
+function buildAvatarRig(avatarTex, options = {}) {
+  const { withOrbits = false, armWaveAngle = -0.85 } = options;
+  const group = new THREE.Group();
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe9d5ff, metalness: 0.72, roughness: 0.22 });
+  const suitMat = new THREE.MeshStandardMaterial({ color: 0x1b142d, metalness: 0.45, roughness: 0.38 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.35, metalness: 0.12 });
+  const coreMat = new THREE.MeshStandardMaterial({ color: 0xff6b4a, emissive: 0xff6b4a, emissiveIntensity: 0.35, roughness: 0.25 });
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.68, 12, 24), suitMat);
+  torso.position.y = -0.45;
+  group.add(torso);
+
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 20), coreMat);
+  core.rotation.x = Math.PI / 2;
+  core.position.set(0, -0.25, 0.49);
+  group.add(core);
+
+  const cardFrame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.18, 0.18), frameMat);
+  cardFrame.position.y = 0.66;
+  group.add(cardFrame);
+
+  const portraitMat = avatarTex
+    ? new THREE.MeshStandardMaterial({ map: avatarTex, roughness: 0.28, metalness: 0.05 })
+    : new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.3 });
+  const portrait = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.04), portraitMat);
+  portrait.position.set(0, 0.66, 0.1);
+  group.add(portrait);
+
+  const armGeo = new THREE.CapsuleGeometry(0.14, 0.48, 8, 16);
+  const leftArm = new THREE.Mesh(armGeo, chromeMat);
+  leftArm.position.set(-0.74, -0.24, 0.08);
+  leftArm.rotation.z = 0.42;
+  group.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeo, chromeMat);
+  rightArm.position.set(0.74, -0.06, 0.16);
+  rightArm.rotation.z = armWaveAngle;
+  group.add(rightArm);
+
+  let ringA = null;
+  let ringB = null;
+  if (withOrbits) {
+    ringA = new THREE.Mesh(
+      new THREE.TorusGeometry(1.48, 0.018, 12, 80),
+      new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.32 })
+    );
+    ringA.rotation.set(1.18, 0.2, 0);
+    group.add(ringA);
+
+    ringB = new THREE.Mesh(
+      new THREE.TorusGeometry(1.74, 0.014, 12, 80),
+      new THREE.MeshBasicMaterial({ color: 0xff6b4a, transparent: true, opacity: 0.28 })
+    );
+    ringB.rotation.set(0.75, -0.45, 0);
+    group.add(ringB);
+  }
+
+  group.userData = { cardFrame, leftArm, rightArm, ringA, ringB };
+  return group;
+}
+
 const heroCharEl = document.getElementById('hero-char-canvas');
 const charScene = new THREE.Scene();
 const charCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
@@ -163,48 +227,82 @@ const l2 = new THREE.DirectionalLight(0x22d3ee, 1.9);
 l2.position.set(-4, 2, -2);
 charScene.add(l2);
 
-const charGroup = new THREE.Group();
-const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe9d5ff, metalness: 0.72, roughness: 0.22 });
-const suitMat = new THREE.MeshStandardMaterial({ color: 0x1b142d, metalness: 0.45, roughness: 0.38 });
-const neonMat = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xec4899, emissiveIntensity: 0.6, roughness: 0.2 });
+const heroHolder = new THREE.Group();
+charScene.add(heroHolder);
 
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 0.72, 12, 24), suitMat);
-torso.position.y = -0.38;
-charGroup.add(torso);
+// Right-side 3D Hello Host scene (second-photo style rig + orbits)
+const helloEl = document.getElementById('hello-3d-canvas');
+const helloScene = new THREE.Scene();
+const helloCam = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
+helloCam.position.set(0, 0.32, 4.1);
+const helloRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+helloRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+helloEl.appendChild(helloRenderer.domElement);
 
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 28), chromeMat);
-head.position.y = 0.64;
-charGroup.add(head);
+helloScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const hKey = new THREE.DirectionalLight(0xff6b4a, 2.1);
+hKey.position.set(3, 4, 4);
+helloScene.add(hKey);
+const hRim = new THREE.DirectionalLight(0x5eead4, 1.7);
+hRim.position.set(-3, 2, -2);
+helloScene.add(hRim);
 
-const texLoader = new THREE.TextureLoader();
-texLoader.load(ASSETS.avatarImg, (tex) => {
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const avatarPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.86, 0.86),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.05 })
-  );
-  avatarPlane.position.set(0, 0.64, 0.51);
-  charGroup.add(avatarPlane);
-}, undefined, () => {
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.2, 0.2), neonMat);
-  visor.position.set(0, 0.66, 0.4);
-  charGroup.add(visor);
+const helloHolder = new THREE.Group();
+helloScene.add(helloHolder);
+
+let charGroup = null;
+let helloRig = null;
+
+texLoader.load(
+  ASSETS.avatarImg,
+  (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    sharedAvatarTex = tex;
+    charGroup = buildAvatarRig(sharedAvatarTex, { withOrbits: false });
+    heroHolder.add(charGroup);
+    helloRig = buildAvatarRig(sharedAvatarTex, { withOrbits: true, armWaveAngle: -1.15 });
+    helloHolder.add(helloRig);
+    if (ASSETS.characterGLB && THREE.GLTFLoader) {
+      new THREE.GLTFLoader().load(ASSETS.characterGLB, (gltf) => {
+        charGroup.visible = false;
+        heroHolder.add(gltf.scene);
+      });
+    }
+  },
+  undefined,
+  () => {
+    charGroup = buildAvatarRig(null, { withOrbits: false });
+    heroHolder.add(charGroup);
+    helloRig = buildAvatarRig(null, { withOrbits: true, armWaveAngle: -1.15 });
+    helloHolder.add(helloRig);
+  }
+);
+
+// Auto pop-up + "Hello!" speech bubble + replay on click
+const helloHost = document.getElementById('helloHost');
+const helloBubble = document.getElementById('helloBubble');
+const helloClose = document.getElementById('helloClose');
+const helloStage = document.getElementById('helloStage');
+let waveBoostUntil = 0;
+
+function triggerHelloPopup() {
+  helloHost.classList.add('visible');
+  waveBoostUntil = performance.now() + 2600;
+  setTimeout(() => helloBubble.classList.add('show'), 220);
+}
+
+setTimeout(triggerHelloPopup, reducedMotion ? 0 : 900);
+
+helloStage.addEventListener('click', () => {
+  helloBubble.classList.remove('show');
+  triggerHelloPopup();
 });
 
-const halo = new THREE.Mesh(
-  new THREE.TorusGeometry(1.18, 0.025, 16, 80),
-  new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0xa855f7, emissiveIntensity: 0.5 })
-);
-halo.rotation.x = 1.25;
-charGroup.add(halo);
-charScene.add(charGroup);
-
-if (ASSETS.characterGLB && THREE.GLTFLoader) {
-  new THREE.GLTFLoader().load(ASSETS.characterGLB, (gltf) => {
-    charGroup.visible = false;
-    charScene.add(gltf.scene);
-  });
-}
+helloClose.addEventListener('click', (e) => {
+  e.stopPropagation();
+  helloBubble.classList.remove('show');
+  helloHost.classList.remove('visible');
+});
 
 const lapEl = document.getElementById('laptop-3d-container');
 const lapScene = new THREE.Scene();
@@ -258,6 +356,13 @@ function resize() {
     charCam.updateProjectionMatrix();
     charRenderer.setSize(cr.width, cr.height);
   }
+
+  const hr = helloEl.getBoundingClientRect();
+  if (hr.width && hr.height) {
+    helloCam.aspect = hr.width / hr.height;
+    helloCam.updateProjectionMatrix();
+    helloRenderer.setSize(hr.width, hr.height);
+  }
 }
 window.addEventListener('resize', resize);
 resize();
@@ -266,17 +371,35 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
+  const now = performance.now();
+  const waving = now < waveBoostUntil;
+
   if (!reducedMotion) {
     particles.rotation.y = t * 0.04;
-    charGroup.position.y = Math.sin(t * 1.6) * 0.09;
-    charGroup.rotation.y += (mouseX * 0.45 - charGroup.rotation.y) * 0.07;
-    charGroup.rotation.x += (mouseY * 0.18 - charGroup.rotation.x) * 0.07;
-    halo.rotation.z = t * 0.4;
+
+    if (charGroup) {
+      charGroup.position.y = Math.sin(t * 1.6) * 0.09;
+      charGroup.rotation.y += (mouseX * 0.45 - charGroup.rotation.y) * 0.07;
+      charGroup.rotation.x += (mouseY * 0.18 - charGroup.rotation.x) * 0.07;
+    }
+
+    if (helloRig) {
+      helloRig.position.y = Math.sin(t * 2.1) * 0.08;
+      helloRig.rotation.y += (mouseX * 0.35 - helloRig.rotation.y) * 0.08;
+      helloRig.userData.rightArm.rotation.z = waving
+        ? -1.25 + Math.sin(t * 11) * 0.42
+        : -0.92 + Math.sin(t * 2.6) * 0.12;
+      if (helloRig.userData.ringA) helloRig.userData.ringA.rotation.z = t * 0.45;
+      if (helloRig.userData.ringB) helloRig.userData.ringB.rotation.z = -t * 0.35;
+    }
+
     lidPivot.rotation.x = Math.min(-0.3, -1.45 + t * 0.9);
     lapGroup.position.y = Math.sin(t * 1.9) * 0.07;
   }
+
   bgRenderer.render(bgScene, bgCam);
   charRenderer.render(charScene, charCam);
+  helloRenderer.render(helloScene, helloCam);
   lapRenderer.render(lapScene, lapCam);
 }
 animate();

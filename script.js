@@ -1,5 +1,5 @@
 const ASSETS = {
-  characterGLB: '',
+  characterGLB: './aman.glb',
   laptopGLB: '',
   avatarImg: 'aman.png'
 };
@@ -148,7 +148,7 @@ const particles = new THREE.Points(
 );
 bgScene.add(particles);
 
-/* Three.js 2.5D Cartoon Rig (Cutout + Waving Hand + Cute Blink/Sparkle Layer) */
+/* Three.js Character Stage (GLB Mixamo Animation + Fallback Cutout) */
 function buildCutoutTexture(img) {
   const canvas = document.createElement('canvas');
   const w = img.naturalWidth || img.width || 512;
@@ -190,72 +190,29 @@ function buildCutoutTexture(img) {
   return tex;
 }
 
-function makeExpressionCanvas() {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  return c;
-}
-
-function drawExpression(ctx, blinking) {
-  ctx.clearRect(0, 0, 256, 128);
-  // Soft pink blush cheeks
-  ctx.fillStyle = 'rgba(244, 114, 182, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(58, 72, 18, 9, 0, 0, Math.PI * 2);
-  ctx.ellipse(198, 72, 18, 9, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#1f1633';
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-
-  if (blinking) {
-    ctx.beginPath();
-    ctx.moveTo(64, 52); ctx.quadraticCurveTo(84, 62, 104, 52);
-    ctx.moveTo(152, 52); ctx.quadraticCurveTo(172, 62, 192, 52);
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = '#1f1633';
-    ctx.beginPath();
-    ctx.arc(84, 50, 8, 0, Math.PI * 2);
-    ctx.arc(172, 50, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(81, 47, 3, 0, Math.PI * 2);
-    ctx.arc(169, 47, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Cute smile
-  ctx.beginPath();
-  ctx.arc(128, 66, 14, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
-}
-
 const heroCharEl = document.getElementById('hero-char-canvas');
 const charScene = new THREE.Scene();
 const charCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-charCam.position.set(0, 0.05, 4.5);
+charCam.position.set(0, 0.85, 4.2);
 const charRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 charRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 heroCharEl.appendChild(charRenderer.domElement);
 
-charScene.add(new THREE.AmbientLight(0xffffff, 0.9));
-const charLight = new THREE.DirectionalLight(0xec4899, 1.4);
-charLight.position.set(2, 4, 4);
-charScene.add(charLight);
+charScene.add(new THREE.AmbientLight(0xffffff, 1.05));
+const charKey = new THREE.DirectionalLight(0xec4899, 1.8);
+charKey.position.set(3, 5, 4);
+charScene.add(charKey);
+const charRim = new THREE.DirectionalLight(0x22d3ee, 1.2);
+charRim.position.set(-3, 2, -2);
+charScene.add(charRim);
 
 const rigRoot = new THREE.Group();
 charScene.add(rigRoot);
 
 let cutoutMesh = null;
-let handPivot = null;
-let exprTex = null;
-const exprCanvas = makeExpressionCanvas();
-const exprCtx = exprCanvas.getContext('2d');
-drawExpression(exprCtx, false);
+let glbModel = null;
+let charMixer = null;
+const mixerActions = {};
 
 const avatarImgEl = new Image();
 avatarImgEl.crossOrigin = 'anonymous';
@@ -265,49 +222,64 @@ avatarImgEl.onload = () => {
     new THREE.PlaneGeometry(2.15, 2.45),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
   );
+  cutoutMesh.position.y = 0.85;
   rigRoot.add(cutoutMesh);
-
-  // Cute expression overlay plane (subtle blink/smile accent)
-  exprTex = new THREE.CanvasTexture(exprCanvas);
-  exprTex.colorSpace = THREE.SRGBColorSpace;
-  const exprPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.95, 0.45),
-    new THREE.MeshBasicMaterial({ map: exprTex, transparent: true, opacity: 0.25 })
-  );
-  exprPlane.position.set(0, 0.18, 0.04);
-  rigRoot.add(exprPlane);
-
-  // Articulated 3D waving glove/hand pivot on the right side
-  handPivot = new THREE.Group();
-  handPivot.position.set(0.95, -0.1, 0.12);
-
-  const gloveMat = new THREE.MeshStandardMaterial({
-    color: 0xf8f5ff,
-    emissive: 0xa855f7,
-    emissiveIntensity: 0.22,
-    roughness: 0.35
-  });
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 18), gloveMat);
-  palm.scale.set(0.9, 1.15, 0.65);
-  palm.position.y = 0.26;
-  handPivot.add(palm);
-
-  for (let i = -1; i <= 1; i++) {
-    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 6, 10), gloveMat);
-    finger.position.set(i * 0.11, 0.52, 0);
-    finger.rotation.z = -i * 0.22;
-    handPivot.add(finger);
-  }
-  rigRoot.add(handPivot);
-
-  if (ASSETS.characterGLB && THREE.GLTFLoader) {
-    new THREE.GLTFLoader().load(ASSETS.characterGLB, (gltf) => {
-      rigRoot.visible = false;
-      charScene.add(gltf.scene);
-    });
-  }
 };
 avatarImgEl.src = ASSETS.avatarImg;
+
+function playCharAction(name) {
+  const next = mixerActions[name];
+  if (!next) return;
+  Object.values(mixerActions).forEach((action) => action.fadeOut(0.2));
+  next.reset().fadeIn(0.2).play();
+}
+
+if (ASSETS.characterGLB && THREE.GLTFLoader) {
+  new THREE.GLTFLoader().load(
+    ASSETS.characterGLB,
+    (gltf) => {
+      glbModel = gltf.scene;
+      const box = new THREE.Box3().setFromObject(glbModel);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scale = 2.0 / maxDim;
+      glbModel.scale.setScalar(scale);
+
+      const scaledBox = new THREE.Box3().setFromObject(glbModel);
+      const center = new THREE.Vector3();
+      scaledBox.getCenter(center);
+      glbModel.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+      glbModel.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+
+      if (cutoutMesh) cutoutMesh.visible = false;
+      rigRoot.add(glbModel);
+
+      if (gltf.animations && gltf.animations.length) {
+        charMixer = new THREE.AnimationMixer(glbModel);
+        gltf.animations.forEach((clip) => {
+          mixerActions[clip.name.toLowerCase()] = charMixer.clipAction(clip);
+        });
+        const initial =
+          mixerActions.wave ||
+          mixerActions.greeting ||
+          mixerActions.idle ||
+          charMixer.clipAction(gltf.animations[0]);
+        if (initial) initial.play();
+      }
+    },
+    undefined,
+    () => {
+      if (cutoutMesh) cutoutMesh.visible = true;
+    }
+  );
+}
 
 const heroHelloBubble = document.getElementById('heroHelloBubble');
 let waveBoostUntil = 0;
@@ -316,6 +288,13 @@ function triggerHeroHello() {
   heroCharEl.classList.add('visible');
   waveBoostUntil = performance.now() + 2800;
   setTimeout(() => heroHelloBubble.classList.add('show'), 220);
+
+  if (mixerActions.wave || mixerActions.greeting) {
+    playCharAction(mixerActions.wave ? 'wave' : 'greeting');
+    setTimeout(() => {
+      if (mixerActions.idle) playCharAction('idle');
+    }, 2800);
+  }
 }
 
 setTimeout(triggerHeroHello, reducedMotion ? 0 : 650);
@@ -383,37 +362,35 @@ window.addEventListener('resize', resize);
 resize();
 
 const clock = new THREE.Clock();
-let lastBlink = false;
 
 function animate() {
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
+  const delta = clock.getDelta();
+  const t = clock.elapsedTime;
   const waving = performance.now() < waveBoostUntil;
+
+  if (charMixer && !reducedMotion) {
+    charMixer.update(delta);
+  }
 
   if (!reducedMotion) {
     particles.rotation.y = t * 0.04;
 
-    if (cutoutMesh) {
-      const popScale = Math.min(1, 0.72 + t * 0.45);
-      rigRoot.scale.set(popScale, popScale * (1 + Math.sin(t * 3.2) * 0.03), popScale);
-      rigRoot.position.y = Math.sin(t * 2.1) * 0.09;
-      rigRoot.rotation.y += (mouseX * 0.28 - rigRoot.rotation.y) * 0.08;
-      rigRoot.rotation.z = waving ? Math.sin(t * 10) * 0.07 : Math.sin(t * 2.2) * 0.025;
-    }
-
-    if (handPivot) {
-      handPivot.rotation.z = waving
-        ? -0.35 + Math.sin(t * 13) * 0.48
-        : -0.15 + Math.sin(t * 2.8) * 0.14;
-    }
-
-    if (exprTex) {
-      const blink = (t % 4.2) > 4.02;
-      if (blink !== lastBlink) {
-        drawExpression(exprCtx, blink);
-        exprTex.needsUpdate = true;
-        lastBlink = blink;
-      }
+    if (glbModel) {
+      rigRoot.rotation.y += (mouseX * 0.35 - rigRoot.rotation.y) * 0.08;
+      rigRoot.position.y = Math.sin(t * 2.0) * 0.04;
+    } else if (cutoutMesh) {
+      const walkStep = Math.sin(t * (waving ? 9 : 4.2));
+      const popScale = Math.min(1, 0.78 + t * 0.45);
+      rigRoot.scale.set(
+        popScale * (1 + Math.abs(walkStep) * 0.03),
+        popScale * (1 - Math.abs(walkStep) * 0.025),
+        popScale
+      );
+      rigRoot.position.y = Math.abs(walkStep) * 0.11;
+      rigRoot.position.x = Math.sin(t * 1.4) * 0.08;
+      rigRoot.rotation.y += (mouseX * 0.25 - rigRoot.rotation.y) * 0.08;
+      rigRoot.rotation.z = waving ? walkStep * 0.11 : walkStep * 0.04;
     }
 
     lidPivot.rotation.x = Math.min(-0.3, -1.45 + t * 0.9);

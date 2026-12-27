@@ -1,5 +1,6 @@
 const ASSETS = {
-  characterGLB: './aman.glb',
+  characterFBX: './aman.fbx',
+  characterGLB: '',
   laptopGLB: '',
   avatarImg: 'aman.png'
 };
@@ -148,7 +149,7 @@ const particles = new THREE.Points(
 );
 bgScene.add(particles);
 
-/* Three.js Character Stage (GLB Mixamo Animation + Fallback Cutout) */
+/* Three.js Character Stage (FBX / GLB Mixamo Animation + Fallback Cutout) */
 function buildCutoutTexture(img) {
   const canvas = document.createElement('canvas');
   const w = img.naturalWidth || img.width || 512;
@@ -193,7 +194,7 @@ function buildCutoutTexture(img) {
 const heroCharEl = document.getElementById('hero-char-canvas');
 const charScene = new THREE.Scene();
 const charCam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-charCam.position.set(0, 0.85, 4.2);
+charCam.position.set(0, 0.9, 4.4);
 const charRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 charRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 heroCharEl.appendChild(charRenderer.domElement);
@@ -210,7 +211,7 @@ const rigRoot = new THREE.Group();
 charScene.add(rigRoot);
 
 let cutoutMesh = null;
-let glbModel = null;
+let modelRoot = null;
 let charMixer = null;
 const mixerActions = {};
 
@@ -223,9 +224,46 @@ avatarImgEl.onload = () => {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
   );
   cutoutMesh.position.y = 0.85;
-  rigRoot.add(cutoutMesh);
+  if (!modelRoot) rigRoot.add(cutoutMesh);
 };
 avatarImgEl.src = ASSETS.avatarImg;
+
+function mountCharacterModel(obj, animations) {
+  modelRoot = obj;
+  const box = new THREE.Box3().setFromObject(modelRoot);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  modelRoot.scale.setScalar(2.0 / maxDim);
+
+  const scaledBox = new THREE.Box3().setFromObject(modelRoot);
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  modelRoot.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+  modelRoot.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+
+  if (cutoutMesh) cutoutMesh.visible = false;
+  rigRoot.add(modelRoot);
+
+  if (animations && animations.length) {
+    charMixer = new THREE.AnimationMixer(modelRoot);
+    animations.forEach((clip) => {
+      mixerActions[clip.name.toLowerCase()] = charMixer.clipAction(clip);
+    });
+    const initial =
+      mixerActions.wave ||
+      mixerActions.greeting ||
+      mixerActions.idle ||
+      charMixer.clipAction(animations[0]);
+    if (initial) initial.play();
+  }
+}
 
 function playCharAction(name) {
   const next = mixerActions[name];
@@ -234,46 +272,19 @@ function playCharAction(name) {
   next.reset().fadeIn(0.2).play();
 }
 
-if (ASSETS.characterGLB && THREE.GLTFLoader) {
+if (ASSETS.characterFBX && THREE.FBXLoader) {
+  new THREE.FBXLoader().load(
+    ASSETS.characterFBX,
+    (fbx) => mountCharacterModel(fbx, fbx.animations),
+    undefined,
+    () => {
+      if (cutoutMesh) cutoutMesh.visible = true;
+    }
+  );
+} else if (ASSETS.characterGLB && THREE.GLTFLoader) {
   new THREE.GLTFLoader().load(
     ASSETS.characterGLB,
-    (gltf) => {
-      glbModel = gltf.scene;
-      const box = new THREE.Box3().setFromObject(glbModel);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const scale = 2.0 / maxDim;
-      glbModel.scale.setScalar(scale);
-
-      const scaledBox = new THREE.Box3().setFromObject(glbModel);
-      const center = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      glbModel.position.set(-center.x, -scaledBox.min.y, -center.z);
-
-      glbModel.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
-      });
-
-      if (cutoutMesh) cutoutMesh.visible = false;
-      rigRoot.add(glbModel);
-
-      if (gltf.animations && gltf.animations.length) {
-        charMixer = new THREE.AnimationMixer(glbModel);
-        gltf.animations.forEach((clip) => {
-          mixerActions[clip.name.toLowerCase()] = charMixer.clipAction(clip);
-        });
-        const initial =
-          mixerActions.wave ||
-          mixerActions.greeting ||
-          mixerActions.idle ||
-          charMixer.clipAction(gltf.animations[0]);
-        if (initial) initial.play();
-      }
-    },
+    (gltf) => mountCharacterModel(gltf.scene, gltf.animations),
     undefined,
     () => {
       if (cutoutMesh) cutoutMesh.visible = true;
@@ -376,7 +387,7 @@ function animate() {
   if (!reducedMotion) {
     particles.rotation.y = t * 0.04;
 
-    if (glbModel) {
+    if (modelRoot) {
       rigRoot.rotation.y += (mouseX * 0.35 - rigRoot.rotation.y) * 0.08;
       rigRoot.position.y = Math.sin(t * 2.0) * 0.04;
     } else if (cutoutMesh) {

@@ -30,14 +30,17 @@
         <a href="mailto:khanduriaman88@gmail.com" class="btn-gradient">Let's Talk</a>
       </header>
 
-      <div class="hero-center">
-        <h1 class="hero-headline">HI, I'M AMAN</h1>
-        <div id="hero-char-canvas" aria-label="3D cartoon cutout"></div>
-      </div>
+      <div class="hero-stage">
+        <div class="hero-copy">
+          <h1 class="hero-headline">HI, I'M AMAN</h1>
+          <div class="hero-role">DATA ANALYST &amp; 3D CREATOR</div>
+          <button class="btn-gradient" data-focus="3">CONTACT ME</button>
+        </div>
 
-      <div class="hero-bottom-meta">
-        <div class="hero-role">DATA ANALYST &amp; 3D CREATOR</div>
-        <button class="btn-gradient" data-focus="3">CONTACT ME</button>
+        <div class="hero-character-slot">
+          <div class="hero-hello-bubble" id="heroHelloBubble">Hello! 👋✨</div>
+          <button type="button" id="hero-char-canvas" class="hero-char-canvas" aria-label="Replay cartoon hello wave"></button>
+        </div>
       </div>
     </section>
 
@@ -98,16 +101,6 @@
       </div>
     </section>
   </main>
-
-  <aside class="hello-host" id="helloHost" aria-live="polite">
-    <div class="hello-bubble" id="helloBubble">
-      <span>Hello! 👋</span>
-      <button type="button" class="hello-close" id="helloClose" aria-label="Dismiss greeting">✕</button>
-    </div>
-    <button type="button" class="hello-stage" id="helloStage" aria-label="Replay hello animation">
-      <div id="hello-3d-canvas" class="hello-3d-box"></div>
-    </button>
-  </aside>
 
   <div class="focus-overlay" id="focusOverlay" role="dialog" aria-modal="true">
     <div class="focus-frame" id="focusContent"></div>

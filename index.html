@@ -99,6 +99,17 @@
     </section>
   </main>
 
+  <!-- Right-side 3D pop-up greeting host (aman.png + hello bubble) -->
+  <aside class="hello-host" id="helloHost" aria-live="polite">
+    <div class="hello-bubble" id="helloBubble">
+      <span>Hello! 👋</span>
+      <button type="button" class="hello-close" id="helloClose" aria-label="Dismiss greeting">✕</button>
+    </div>
+    <button type="button" class="hello-stage" id="helloStage" aria-label="Replay hello animation">
+      <div id="hello-3d-canvas" class="hello-3d-box"></div>
+    </button>
+  </aside>
+
   <div class="focus-overlay" id="focusOverlay" role="dialog" aria-modal="true">
     <div class="focus-frame" id="focusContent"></div>
   </div>

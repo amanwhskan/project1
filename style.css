@@ -180,20 +180,14 @@ button, a { font-family: inherit; color: inherit; background: none; border: none
 .hero-stage {
   flex: 1;
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: 1.2fr 0.8fr;
   align-items: center;
   gap: 24px;
   padding: 20px 0 6px;
   min-height: 360px;
 }
 
-.hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  z-index: 5;
-}
+.hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; z-index: 5; }
 
 .hero-headline {
   font-family: var(--font-display);
@@ -223,7 +217,7 @@ button, a { font-family: inherit; color: inherit; background: none; border: none
 
 .hero-character-slot {
   position: relative;
-  height: 360px;
+  height: 370px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -232,8 +226,8 @@ button, a { font-family: inherit; color: inherit; background: none; border: none
 
 .hero-hello-bubble {
   position: absolute;
-  top: 16px;
-  right: 12%;
+  top: 12px;
+  right: 10%;
   padding: 10px 16px;
   border-radius: 999px;
   background: rgba(20, 15, 36, 0.94);
@@ -249,10 +243,7 @@ button, a { font-family: inherit; color: inherit; background: none; border: none
   z-index: 12;
 }
 
-.hero-hello-bubble.show {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
+.hero-hello-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
 
 .hero-char-canvas {
   width: 100%;
@@ -263,10 +254,7 @@ button, a { font-family: inherit; color: inherit; background: none; border: none
   filter: drop-shadow(0 20px 36px rgba(0, 0, 0, 0.72));
 }
 
-.hero-char-canvas.visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
+.hero-char-canvas.visible { opacity: 1; transform: translateY(0) scale(1); }
 
 .secondary-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; align-items: stretch; }
 .panel-pad { padding: 28px; }

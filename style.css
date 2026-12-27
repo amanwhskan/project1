@@ -1,0 +1,27 @@
+:root{box-sizing:border-box;color-scheme:light;--bg:#ffefc2;--ink:#2a1248;--road:#35313d;--pink:#e5176f;--teal:#007f78;--sun:#ffc400;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b0f33;--ink:#fff0cc;--road:#0d0a14}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b0f33;--ink:#fff0cc;--road:#0d0a14}
+*{box-sizing:inherit;margin:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.55 Mukta,system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3{font-family:"Rozha One",serif;font-weight:400;line-height:1.15}
+.frill{height:26px;background:radial-gradient(circle at 50% 0,var(--pink) 17px,transparent 18px) 0 0/36px 26px}
+.board{margin:16px 4vw;background:var(--teal);color:#fff;border:10px solid var(--sun);outline:6px solid var(--pink);border-radius:50% 50% 14px 14px/70px 70px 14px 14px;text-align:center;padding:64px 5vw 36px}
+.eyes{display:flex;justify-content:center;gap:56px}
+.eye{width:78px;height:44px;background:#fff;border:5px solid #2a1248;border-radius:50%;display:grid;place-items:center}
+.eye i{width:22px;height:22px;background:#2a1248;border-radius:50%}
+h1{font-size:clamp(3rem,12vw,8rem);color:var(--sun);text-shadow:4px 4px 0 var(--pink),8px 8px 0 #2a1248;margin:14px 0;overflow-wrap:anywhere}
+button,.cta{font:800 1.15rem Mukta,sans-serif;background:var(--sun);color:#2a1248;border:4px solid #2a1248;border-radius:99px;padding:.6rem 1.5rem;box-shadow:0 6px 0 #2a1248;cursor:pointer;text-decoration:none;display:inline-block;margin:16px 6px 0}
+button:active{transform:translateY(5px);box-shadow:0 1px 0 #2a1248}
+.road{position:sticky;bottom:0;height:calc(70px + env(safe-area-inset-bottom,0px));background:var(--road);border-top:5px solid var(--sun);z-index:2}
+.road:after{content:"";position:absolute;left:0;right:0;top:48px;border-top:5px dashed #fff}
+#truck{position:absolute;top:4px;left:0;font-size:46px;z-index:1;line-height:1}
+#truck span{display:inline-block;transform:scaleX(-1)}
+section{padding:56px 6vw;max-width:900px;margin:auto}
+h2{font-size:2.6rem;color:var(--pink);margin-bottom:24px;text-align:center}
+.stone{display:grid;grid-template-columns:96px 1fr;gap:20px;margin-bottom:36px;align-items:center}
+.km{background:#fff;color:#2a1248;border:4px solid #2a1248;border-radius:48px 48px 4px 4px;overflow:hidden;text-align:center;font-weight:800;padding-bottom:14px}
+.km b{display:block;background:var(--sun);padding:18px 0 8px;font:1.7rem "Rozha One",serif}
+.plates{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+.plates p{background:var(--sun);color:#2a1248;border:4px double #2a1248;padding:.6rem 1.2rem;font-weight:800;transform:rotate(-3deg)}
+.plates p:nth-child(even){background:var(--pink);color:#fff;transform:rotate(3deg)}
+#contact{text-align:center}

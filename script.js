@@ -1,6 +1,8 @@
 const ASSETS = {
   characterGLB: './aman.glb', // Apni GLB file ka exact naam yahan rakhein
   characterFBX: './aman.fbx', // Fallback agar GLB fail ho
+  dracoLocalPath: '/draco/', // Local folder (agar ho)
+  dracoCdnPath: 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/',
   laptopGLB: '',
   avatarImg: 'aman.png'
 };
@@ -286,25 +288,38 @@ function loadFBXFallback() {
     ASSETS.characterFBX,
     (fbx) => mountCharacterModel(fbx, fbx.animations),
     undefined,
-    () => {
+    (err) => {
+      console.warn('FBX fallback failed:', err);
       if (cutoutMesh) cutoutMesh.visible = true;
     }
   );
 }
 
-if (ASSETS.characterGLB && THREE.GLTFLoader) {
+function tryLoadGLB(decoderPath, onFinalFail) {
   const gltfLoader = new THREE.GLTFLoader();
   if (THREE.DRACOLoader) {
     const dracoLoader = new THREE.DRACOLoader();
-    dracoLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/js/libs/draco/');
+    dracoLoader.setDecoderPath(decoderPath);
     gltfLoader.setDRACOLoader(dracoLoader);
   }
   gltfLoader.load(
     ASSETS.characterGLB,
-    (gltf) => mountCharacterModel(gltf.scene, gltf.animations),
+    (gltf) => {
+      console.log('GLB loaded:', gltf.animations.map((a) => a.name));
+      mountCharacterModel(gltf.scene, gltf.animations);
+    },
     undefined,
-    loadFBXFallback
+    (err) => {
+      console.error('GLB load failed with decoder', decoderPath, ':', ASSETS.characterGLB, err);
+      onFinalFail();
+    }
   );
+}
+
+if (ASSETS.characterGLB && THREE.GLTFLoader) {
+  tryLoadGLB(ASSETS.dracoLocalPath, () => {
+    tryLoadGLB(ASSETS.dracoCdnPath, loadFBXFallback);
+  });
 } else {
   loadFBXFallback();
 }
